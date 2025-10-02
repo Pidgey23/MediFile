@@ -1,0 +1,18 @@
+﻿@{
+    ViewData["Title"] = "Nouveau Dossier";
+}
+
+<h1>Nouveau Dossier Médical</h1>
+
+<form asp-action="Nouveau" method="post">
+    <div class="form-group">
+        <label for="contenu">Contenu :</label>
+        <textarea id="contenu" name="contenu" class="form-control" rows="5" required></textarea>
+    </div>
+    <button type="submit" class="btn btn-success">Enregistrer</button>
+    <a href="@Url.Action("Index")" class="btn btn-secondary">Annuler</a>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="text-danger mt-2">@ViewData.ModelState[""].Errors.FirstOrDefault()?.ErrorMessage</div>
+    }
+</form>

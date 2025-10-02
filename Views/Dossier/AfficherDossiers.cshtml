@@ -1,0 +1,48 @@
+﻿@model Patient
+@{
+    ViewData["Title"] = "Dossiers de " + Model.Nom;
+}
+
+<h2>Dossiers de @Model.Nom</h2>
+
+<div class="mb-3">
+    <a asp-action="Rechercher" class="btn btn-secondary">Retour à la liste</a>
+    <a asp-action="GenererPDF" asp-route-patientId="@Model.Id" class="btn btn-primary">
+        Exporter tous les dossiers en PDF
+    </a>
+</div>
+
+<div class="mb-3">
+    <div class="btn-group" role="group">
+        <a asp-action="AfficherDossiers" asp-route-patientId="@Model.Id" class="btn @(string.IsNullOrEmpty(ViewBag.CategorieSelectionnee) ? "btn-primary" : "btn-outline-primary")">
+            Tous
+        </a>
+        @foreach (var categorie in Model.Dossiers.Select(d => d.Categorie).Distinct())
+        {
+            <a asp-action="AfficherDossiers" asp-route-patientId="@Model.Id" asp-route-categorie="@categorie"
+               class="btn @(ViewBag.CategorieSelectionnee == categorie ? "btn-primary" : "btn-outline-primary")">
+                @categorie
+            </a>
+        }
+    </div>
+</div>
+
+<div class="row">
+    @foreach (var dossier in Model.Dossiers.Where(d => string.IsNullOrEmpty(ViewBag.CategorieSelectionnee) || d.Categorie == ViewBag.CategorieSelectionnee))
+    {
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">@dossier.Categorie</h5>
+                    <a asp-action="GenererPDF" asp-route-patientId="@Model.Id" asp-route-dossierId="@dossier.Id" class="btn btn-sm btn-outline-primary">
+                        PDF
+                    </a>
+                </div>
+                <div class="card-body">
+                    <h6 class="card-subtitle mb-2 text-muted">@dossier.DateCreation.ToString("dd/MM/yyyy HH:mm")</h6>
+                    <p class="card-text">@dossier.Contenu</p>
+                </div>
+            </div>
+        </div>
+    }
+</div>

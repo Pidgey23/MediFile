@@ -1,0 +1,26 @@
+﻿@{
+    ViewData["Title"] = "Ajouter une Note";
+    var categories = ViewBag.Categories as List<string>;
+    var patientId = ViewBag.PatientId;
+}
+
+<h1>Ajouter une Note</h1>
+
+<form asp-action="AjouterNote" method="post">
+    <input type="hidden" name="patientId" value="@patientId" />
+    <div class="form-group">
+        <label for="contenu">Notes :</label>
+        <textarea id="contenu" name="contenu" class="form-control" rows="5" required></textarea>
+    </div>
+    <div class="form-group">
+        <label for="categorie">Catégorie :</label>
+        <select id="categorie" name="categorie" class="form-control">
+            @foreach (var categorie in categories)
+            {
+                <option value="@categorie">@categorie</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="btn btn-success">Enregistrer</button>
+    <a href="@Url.Action("Index", new { patientId = patientId })" class="btn btn-secondary">Annuler</a>
+</form>

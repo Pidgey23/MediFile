@@ -1,0 +1,184 @@
+﻿@{
+    ViewData["Title"] = "Nouveau Dossier Médical";
+    var categories = ViewBag.Categories as List<string>;
+    // Vérification si categories est null ou vide
+    if (categories == null)
+    {
+        categories = new List<string>(); // Crée une liste vide si Categories est null
+    }
+}
+<h1>Nouveau Dossier Médical</h1>
+<form asp-action="EnregistrerDossier" method="post" enctype="multipart/form-data">
+    <div class="form-group">
+        <label for="contenu">Paroles du patient :</label>
+        <textarea id="contenu" name="contenu" class="form-control" rows="5">@(ViewBag.TexteAnalyse ?? "")</textarea>
+    </div>
+    <div class="form-group">
+        <label for="categorie">Catégorie :</label>
+        <select id="categorie" name="categorie" class="form-control">
+            @foreach (var categorie in categories)
+            {
+                <option value="@categorie">@categorie</option>
+            }
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="audioFile">Ajouter une audition :</label>
+        <input type="file" id="audioFile" name="audioFile" class="form-control" accept="audio/*">
+        <button type="button" class="btn btn-primary mt-2" onclick="startRecording()">🎤 Enregistrer</button>
+        <button type="button" class="btn btn-danger mt-2" onclick="stopRecording()">⏹ Arrêter</button>
+    </div>
+    <button type="submit" class="btn btn-success mt-3">Enregistrer</button>
+    <a href="@Url.Action("Index")" class="btn btn-secondary mt-3">Annuler</a>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="text-danger mt-2">@ViewData.ModelState[""]?.Errors.FirstOrDefault()?.ErrorMessage</div>
+    }
+    @if (ViewBag.Message != null)
+    {
+        <div class="alert alert-success mt-2">@ViewBag.Message</div>
+    }
+    @if (ViewBag.TextePatient != null)
+    {
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h4 class="mb-0">Transcription</h4>
+            </div>
+            <div class="card-body">
+                <p>@ViewBag.TextePatient</p>
+
+                @if (ViewBag.TranscriptionSource != null)
+                {
+                    <small class="text-muted">@ViewBag.TranscriptionSource</small>
+                }
+
+                @if (ViewBag.TranscriptionErreur != null)
+                {
+                    <div class="alert alert-warning mt-2">
+                        @ViewBag.TranscriptionErreur
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    @if (ViewBag.ReponseMedicale != null)
+    {
+        <div class="mt-4">
+            <h3>Réponse du médecin :</h3>
+            <div class="card bg-light">
+                <div class="card-body">
+                    <p>@ViewBag.ReponseMedicale</p>
+                </div>
+            </div>
+        </div>
+    }
+</form>
+<script>
+    let mediaRecorder;
+    let audioChunks = [];
+    let recognition;
+
+    function setupSpeechRecognition() {
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.lang = 'fr-FR'; // Définir la langue en français
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onresult = function(event) {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) {
+                        transcript += event.results[i][0].transcript + ' ';
+                    }
+                }
+
+                if (transcript.trim() !== '') {
+                    document.getElementById("contenu").value += ' ' + transcript;
+                }
+            };
+
+            recognition.onerror = function(event) {
+                console.error('Erreur de reconnaissance vocale:', event.error);
+            };
+        } else {
+            alert("Votre navigateur ne supporte pas la reconnaissance vocale.");
+        }
+    }
+
+    function startRecording() {
+        setupSpeechRecognition();
+
+        // Démarrer l'enregistrement audio
+        audioChunks = [];
+        navigator.mediaDevices.getUserMedia({ audio: true })
+            .then(stream => {
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = event => {
+                    audioChunks.push(event.data);
+                };
+                mediaRecorder.start();
+
+                // Démarrer la reconnaissance vocale
+                if (recognition) {
+                    document.getElementById("contenu").value = ""; // Effacer le contenu existant
+                    recognition.start();
+                }
+            })
+            .catch(error => console.error("Erreur lors de l'enregistrement :", error));
+    }
+
+    function stopRecording() {
+        // Arrêter la reconnaissance vocale
+        if (recognition) {
+            recognition.stop();
+        }
+
+        // Arrêter l'enregistrement audio
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            mediaRecorder.stop();
+            mediaRecorder.onstop = () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                const file = new File([audioBlob], "audio-" + new Date().getTime() + ".wav", { type: "audio/wav" });
+
+                // Créer un objet URL pour le fichier audio
+                const audioUrl = URL.createObjectURL(audioBlob);
+
+                // Ajouter un élément audio à la page pour permettre la lecture
+                const audioPlayer = document.createElement('audio');
+                audioPlayer.controls = true;
+                audioPlayer.src = audioUrl;
+                document.querySelector('.form-group:nth-child(3)').appendChild(audioPlayer);
+
+                // Soumettre le formulaire seulement si le texte a été transcrit
+                const texteTranscrit = document.getElementById("contenu").value;
+                if (texteTranscrit.trim() !== "") {
+                    // Demander à GPT d'analyser et formater le texte
+                    let formData = new FormData();
+                    formData.append("audioFile", file);
+                    formData.append("contenu", texteTranscrit);
+                    formData.append("categorie", document.getElementById("categorie").value);
+
+                    fetch('/Dossier/EnregistrerDossier', {
+                        method: "POST",
+                        body: formData
+                    })
+                    .then(response => {
+                        if (response.ok) {
+                            return response.text();
+                        }
+                        throw new Error('Échec de l\'envoi des données');
+                    })
+                    .then(html => {
+                        document.open();
+                        document.write(html);
+                        document.close();
+                    })
+                    .catch(error => {
+                        console.error("Erreur lors de l'envoi :", error);
+                    });
+                }
+            };
+        }
+    }
+</script>

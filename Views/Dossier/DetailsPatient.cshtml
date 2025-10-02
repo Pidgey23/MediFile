@@ -1,0 +1,62 @@
+﻿@using System
+
+<h1>Dossier de @ViewBag.NomPatient</h1>
+
+<h2>Sous-dossiers</h2>
+@if (ViewBag.SousDossiers != null && ViewBag.SousDossiers.Count > 0)
+{
+    <ul>
+        @foreach (var sousDossier in ViewBag.SousDossiers)
+        {
+            <li>
+                @sousDossier
+                @if (ViewBag.FichiersParDossier[sousDossier].Count > 0)
+                {
+                    <ul>
+                        @foreach (var fichier in ViewBag.FichiersParDossier[sousDossier])
+                        {
+                            <li>
+                                <a href="@Url.Action("TelechargerFichier", new { nomPatient = ViewBag.NomPatient, sousDossier, fichier })" target="_blank">@fichier</a>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p>Aucun fichier dans ce dossier.</p>
+                }
+            </li>
+        }
+    </ul>
+}
+else
+{
+    <p>Aucun sous-dossier trouvé.</p>
+}
+
+<h2>Créer un fichier PDF</h2>
+<form method="post" asp-action="CreerFichierPDF">
+    <input type="hidden" name="nomPatient" value="@ViewBag.NomPatient" />
+    <div>
+        <label>Sous-dossier :</label>
+        <select name="sousDossier">
+            @foreach (var sousDossier in ViewBag.SousDossiers)
+            {
+                <option value="@sousDossier">@sousDossier</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label>Nom du fichier (sans extension) :</label>
+        <input type="text" name="nomFichier" placeholder="Nom du fichier" />
+    </div>
+    <div>
+        <label>Contenu du PDF :</label>
+        <textarea name="contenu" placeholder="Entrez le contenu du PDF ici"></textarea>
+    </div>
+    <button type="submit">Créer PDF</button>
+</form>
+
+<a asp-action="Index">Retour à la liste des patients</a>
+
+<p>@ViewBag.Message</p>
